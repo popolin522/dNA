@@ -372,15 +372,6 @@ class InverseDesigner:
                     f"Grad norm: {grad_norm:.6f} (discrete: {grad_norm_discrete:.6f}, "
                     f"continuous: {grad_norm_continuous:.6f}){temp_str}"
                 )
-                print(
-                    f"    Discrete probs: std={prob_std:.4f}, mean|p-0.5|={prob_mean_abs:.4f} "
-                    "(if stuck: std~0, |p-0.5|~0)"
-                )
-                if grad_norm_discrete < 1e-8 and self.use_gumbel_softmax:
-                    print(
-                        "    [Discrete grad ~0: softmax gradient vanishes when probs are 0/1 "
-                        "(d(p)/d(logit)=p(1-p)). Use higher final_temp or slower annealing.]"
-                    )
 
         if self.use_gumbel_softmax:
             logits_flat = best_designs[:, : self.n_discrete_dims * self.n_categories_per_dim]
@@ -443,20 +434,27 @@ def load_scale_target_data(descriptor, save_dir):
     return scaler_y.transform(y), target_names
 
 
-def inverse_design(descriptor, n_initializations=1000, rd_seed=42):
+def dNA(descriptor, n_initializations=1000, rd_seed=42):
     use_gumbel_softmax = True
     initial_temp = 10.0
     final_temp = 1.0
 
-    with open(MODELS_DIR / f"best_params_{descriptor}.txt") as f:
-        best_params = f.read().strip()
-    save_dir = str(MODELS_DIR / descriptor / best_params)
+    neurons_per_layer, num_layers = 1000, 8 #default, use if no hyperparameter sweeping has been done
+    save_dir = str(MODELS_DIR / descriptor / f"neurons_{neurons_per_layer}_layers_{num_layers}")
+
+    # if one has done hyperparameter sweeping, use the best params
+    best_params_path = MODELS_DIR / f"best_params_{descriptor}.txt"
+    if best_params_path.exists():
+        best_params = best_params_path.read_text(encoding="utf-8").strip()
+        save_dir = str(MODELS_DIR / descriptor / best_params)
+        parts = best_params.split("_")
+        if len(parts) == 4 and parts[0] == "neurons" and parts[2] == "layers":
+            neurons_per_layer, num_layers = int(parts[1]), int(parts[3])
+
     X_train, _, y_train, _ = load_split_scale_data(descriptor, rd_seed, save_dir)
 
     input_dim = X_train.shape[1]
     output_dim = y_train.shape[1]
-    neurons_per_layer = int(best_params.split("_")[1])
-    num_layers = int(best_params.split("_")[3])
     hidden_dims = [neurons_per_layer] * num_layers
 
     model = ForwardModel(
@@ -591,5 +589,7 @@ if __name__ == "__main__":
     np.random.seed(42)
     torch.manual_seed(42)
     n_initializations = 5000
-    for descriptor in ["RDF+BO+VC", "RDF+BO", "RDF+VC", "BO+VC", "BO", "RDF", "VC"]:
-        inverse_design(descriptor, n_initializations)
+    descriptor_list = ["BO+VC"]
+    #descriptor_list = ["RDF+BO+VC", "RDF+BO", "RDF+VC", "BO+VC", "BO", "RDF", "VC"]
+    for descriptor in descriptor_list:
+        dNA(descriptor, n_initializations)

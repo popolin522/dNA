@@ -200,21 +200,14 @@ if __name__ == "__main__":
     rd_seed = 42
     np.random.seed(rd_seed)
     torch.manual_seed(rd_seed)
-
+    n_neurons = 1000
+    n_layers = 8
+    config = {"hidden_dims": [n_neurons] * n_layers, "activation": "relu", "learning_rate": 1e-3, "batch_size": 256, "epochs": 100, "weight_decay": 1e-5}
     descriptor_list = ["RDF+BO+VC", "RDF+BO", "RDF+VC", "BO+VC", "BO", "RDF", "VC"]
-    descriptor = descriptor_list[1]
-    save_dir = str(MODELS_DIR / descriptor)
+    descriptor = descriptor_list[3] #pick a descriptor here
+    save_dir = str(MODELS_DIR / descriptor / f"neurons_{n_neurons}_layers_{n_layers}")
     Path(save_dir).mkdir(parents=True, exist_ok=True)
 
     X_train, X_val, y_train, y_val = load_split_scale_data(descriptor, rd_seed, save_dir)
-
-    config = {
-        "hidden_dims": [1000, 1000, 1000],
-        "activation": "relu",
-        "learning_rate": 1e-3,
-        "batch_size": 256,
-        "epochs": 100,
-        "weight_decay": 1e-5,
-    }
 
     train_forward_model(X_train, y_train, X_val, y_val, config, save_dir=save_dir)

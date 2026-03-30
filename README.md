@@ -18,6 +18,14 @@ This repo trains a forward model that maps discrete patch configurations to stru
 ```bash
 cd dNA
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+
+# For a CUDA-enabled installation:
+
+pip install --index-url https://download.pytorch.org/whl/cu121 torch
+
+# CPU-only installation
+# pip install --index-url https://download.pytorch.org/whl/cpu torch
+
 pip install -r requirements.txt
 ```
 
