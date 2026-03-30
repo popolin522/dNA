@@ -271,10 +271,18 @@ def load_scale_test_data(descriptor, save_dir):
 if __name__ == "__main__":
     np.random.seed(42)
     torch.manual_seed(42)
-    for descriptor in ["RDF+BO+VC", "RDF+BO", "RDF+VC", "BO+VC", "BO", "RDF", "VC"]:
-        with open(ROOT / "models" / f"best_params_{descriptor}.txt") as f:
-            best_params = f.read().strip()
-        save_dir = str(ROOT / "models" / descriptor / best_params)
+    descriptor_list = ["BO+VC"]
+    #descriptor_list = ["RDF+BO+VC", "RDF+BO", "RDF+VC", "BO+VC", "BO", "RDF", "VC"]
+    for descriptor in descriptor_list:
+        # True if using best params from hyperparameter sweeping
+        if os.path.exists(ROOT / "models" / f"best_params_{descriptor}.txt"):
+            with open(ROOT / "models" / f"best_params_{descriptor}.txt") as f:
+                best_params = f.read().strip()
+            save_dir = str(ROOT / "models" / descriptor / best_params)
+        else:
+            n_neurons = 1000 #defualt
+            n_layers = 8 #default
+            save_dir = str(ROOT / "models" / descriptor / f"neurons_{n_neurons}_layers_{n_layers}")
         X_test, y_test, scaler_y = load_scale_test_data(descriptor, save_dir)
         print(f"{descriptor}: X_test {X_test.shape}, y_test {y_test.shape}")
         _, predictions = evaluate_on_held_out_set(
