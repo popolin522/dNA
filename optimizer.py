@@ -82,18 +82,60 @@ class LBFGSOptimizer(BaseOptimizer):
     def __init__(self, learning_rate=1.0, max_iterations=1000, tolerance=1e-6, history_size=10):
         super().__init__(learning_rate, max_iterations, tolerance)
         self.history_size = history_size
-        self.optimizer = None
-
-    def initialize(self, design_params):
-        self.optimizer = torch.optim.LBFGS(
-            [design_params],
-            lr=self.learning_rate,
-            max_iter=20,
-            history_size=self.history_size,
-            line_search_fn="strong_wolfe",
-        )
+        self.s_history = []  # List of (design_params_{k+1} - design_params_k)
+        self.y_history = []  # List of (gradient_{k+1} - gradient_k)
+        self.prev_params = None
+        self.prev_grad = None
 
     def step(self, design_params, gradient):
+        # L-BFGS two-loop recursion for direction computation.
+        # This updates in-place using the standard L-BFGS curvature pair history.
+        if len(self.s_history) == 0:
+            # No history yet: fall back to gradient descent direction scaled by lr.
+            return design_params - self.learning_rate * gradient
+
+        # Two-loop recursion to compute q (reusing gradient as working vector).
+        q = gradient.clone()
+        for alpha in reversed(range(len(self.s_history))):
+            s_k = self.s_history[alpha]
+            y_k = self.y_history[alpha]
+            denom = torch.sum(y_k * s_k)
+            if denom.abs() < 1e-10:
+                alpha_k = 0.0
+            else:
+                alpha_k = torch.sum(s_k * q) / denom
+            q = q - alpha_k * y_k
+
+        # Scale by initial Hessian approximation (identity).
+        z = q * self.learning_rate
+
+        # Second loop: accumulate the step direction.
+        for alpha, (s_k, y_k) in enumerate(zip(self.s_history, self.y_history)):
+            denom = torch.sum(y_k * s_k)
+            if denom.abs() < 1e-10:
+                beta_k = 0.0
+            else:
+                beta_k = torch.sum(y_k * z) / denom
+            z = z + s_k * (alpha_k - beta_k)
+
+        # Update design_params in the negative gradient direction (minimization).
+        design_params = design_params - z
+
+        # Maintain history: s_k = params_{k+1} - params_k, y_k = grad_{k+1} - grad_k.
+        if self.prev_params is not None:
+            s_new = design_params - self.prev_params
+            y_new = gradient - self.prev_grad  # gradient here is grad_k (the incoming arg)
+            # Only record if curvature condition is satisfied: s^T y > 0.
+            if torch.sum(s_new * y_new) > 0:
+                self.s_history.append(s_new)
+                self.y_history.append(y_new)
+                # Keep only the most recent history_size pairs.
+                if len(self.s_history) > self.history_size:
+                    self.s_history.pop(0)
+                    self.y_history.pop(0)
+
+        self.prev_params = design_params.detach().clone()
+        self.prev_grad = gradient.detach().clone()
         return design_params
 
 
