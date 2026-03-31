@@ -142,33 +142,36 @@ device = torch.device(device)
 
 ## Round 2 Findings: Additional Issues
 
-### Fix 9 — best_designs unclamped on iteration 0 ⚠️ NEW BUG (from Round 2)
+### Fix 9 — best_designs unclamped on iteration 0 ✅ FIXED (commit 228da32)
 
+**Commit:** `228da32`
 **Root cause:** Part of the Fix 2 change. See Fix 2 analysis above.
 
-**Fix needed:** Move the best_designs recording to after the optimizer step, or clamp `design_params` before recording:
+**Fix applied:** Clamp continuous dimensions before recording best_designs:
 ```python
-# Option A: clamp before recording
-design_params_for_best = design_params.detach().clone()
+best_raw = design_params[improved_mask].detach().clone()
 if self.use_gumbel_softmax:
     n_logits = self.n_discrete_dims * self.n_categories_per_dim
-    continuous_part = design_params_for_best[:, n_logits:].clamp_(...)
-# OR Option B: record from design_params_copy but apply constraints
+    best_raw[:, n_logits:] = best_raw[:, n_logits:].clamp_(
+        self.continuous_bounds[0], self.continuous_bounds[1]
+    )
+else:
+    best_raw = torch.clamp(best_raw, bounds[0], bounds[1])
+best_designs[improved_mask] = best_raw
 ```
 
-**Verdict:** Real bug, needs fixing.
+**Verdict:** Bug fixed. Continuous dimensions are now clamped before being stored as best_designs.
 
 ---
 
-### Fix 10 — load_split_scale_data save_dir dependency ⚠️ FRAGILE (from Round 2)
+### Fix 10 — load_split_scale_data save_dir dependency ✅ FIXED (commit 228da32)
 
-**Root cause:** `load_split_scale_data()` saves `scaler_y.pkl` but relies on callers to create `save_dir` first.
+**Commit:** `228da32`
+**Root cause:** `load_split_scale_data()` saves `scaler_y.pkl` but relied on callers to create `save_dir` first.
 
-**Current state:** Both callers (`__main__` and `run_sweep()`) create `save_dir` before calling — correct order. Not an active bug.
+**Fix applied:** Added `Path(save_dir).mkdir(parents=True, exist_ok=True)` inside `load_split_scale_data()`.
 
-**Fix recommended:** Add `Path(save_dir).mkdir(parents=True, exist_ok=True)` inside `load_split_scale_data()` for defensive robustness.
-
-**Verdict:** Not a regression. Fragile coupling, not an active bug.
+**Verdict:** Function is now self-contained. No longer depends on caller to create output directory.
 
 ---
 
@@ -177,14 +180,14 @@ if self.use_gumbel_softmax:
 | Fix | Status | Issue |
 |-----|--------|-------|
 | 1. Continuous dims update | ✅ Correct | None |
-| 2. best_designs constrained | ⚠️ New bug | Iteration 0 unclamped; wrong comment |
+| 2. best_designs constrained | ✅ Fixed | Iteration 0 unclamped (now clamped before recording) |
 | 3. optimizer.step() called | ✅ Correct | None |
 | 4. LBFGS two-loop | ✅ Correct | None |
 | 5. device parameter | ✅ Correct | None |
-| 6. seed alignment | ⚠️ Compat concern | Old checkpoints incompatible |
+| 6. seed alignment | ⚠️ Compat concern | Old checkpoints (seed=42) incompatible with seed=10 |
 | 7. DESCRIPTOR_DIMS | ✅ Correct | None |
 | 8. EarlyStopping | ✅ Correct | None |
-| 9. best_designs unclamped | ⚠️ Needs fix | Same as Fix 2 |
-| 10. save_dir mkdir | ⚠️ Fragile | Not active bug |
+| 9. best_designs unclamped | ✅ Fixed | Same as Fix 2, fixed in commit 228da32 |
+| 10. save_dir mkdir | ✅ Fixed | Made self-contained in commit 228da32 |
 
-**Total: 6 correct, 2 need fixing, 2 are concerns only.**
+**Total: 6 correct, 4 fixed, 1 compatibility concern.**
