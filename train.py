@@ -197,7 +197,7 @@ def load_split_scale_data(descriptor, rd_seed, save_dir, do_scaling=True):
 
 
 if __name__ == "__main__":
-    rd_seed = 42
+    rd_seed = 10  # Must match hyperparameter_sweeping.py RANDOM_SEED for comparable val loss
     np.random.seed(rd_seed)
     torch.manual_seed(rd_seed)
     n_neurons = 1000
