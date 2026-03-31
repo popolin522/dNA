@@ -90,6 +90,25 @@ def extract_name_segments(model_name):
     return [k for k in keywords if k in model_name]
 
 
+# Descriptor output dimensions. These are hardcoded here (instead of deriving
+# from data) so that define_labels_separation_in_plot can define tick positions
+# before any data is loaded. If the actual data dimensions differ, the mismatch
+# will be caught at the validate_descriptor_dimensions() call in forward_predict.py.
+DESCRIPTOR_DIMS = {"RDF": 18, "VC": 35, "BO": 140}  # BO = 7 groups × 20 features
+
+
+def validate_descriptor_dimensions(descriptor, actual_output_dim):
+    """Ensure actual model output dim matches the hardcoded descriptor regions."""
+    expected_dim = sum(DESCRIPTOR_DIMS.get(seg, 0) for seg in extract_name_segments(descriptor))
+    if actual_output_dim != expected_dim:
+        raise ValueError(
+            f"Descriptor '{descriptor}' output dim mismatch: "
+            f"expected {expected_dim} (from {dict(extract_name_segments(descriptor))}) "
+            f"but actual model output is {actual_output_dim}. "
+            f"Update DESCRIPTOR_DIMS in forward_predict.py to match the data."
+        )
+
+
 def define_labels_separation_in_plot(descriptor):
     name_segments = extract_name_segments(descriptor)
     regions = OrderedDict()
@@ -97,15 +116,16 @@ def define_labels_separation_in_plot(descriptor):
     print(f"name_segments: {name_segments}")
     for name in name_segments:
         if name == "RDF":
-            regions[name] = (start, start + 18)
-            start += 18
+            regions[name] = (start, start + DESCRIPTOR_DIMS["RDF"])
+            start += DESCRIPTOR_DIMS["RDF"]
         elif name == "BO":
+            bo_group_dim = DESCRIPTOR_DIMS["BO"] // 7  # 20 per group
             bo_groups = [r"BO$_2$", r"BO$_3$", r"BO$_4$", r"BO$_5$", r"BO$_6$", r"BO$_7$", r"BO$_8$"]
             for bo_label in bo_groups:
-                regions[bo_label] = (start, start + 20)
-                start += 20
+                regions[bo_label] = (start, start + bo_group_dim)
+                start += bo_group_dim
         elif name == "VC":
-            regions[name] = (start, start + 35)
+            regions[name] = (start, start + DESCRIPTOR_DIMS["VC"])
             start += 35
         else:
             raise ValueError(f"Unknown segment: {name}")
@@ -289,6 +309,7 @@ if __name__ == "__main__":
             save_dir = str(ROOT / "models" / descriptor / f"neurons_{n_neurons}_layers_{n_layers}")
         X_test, y_test, scaler_y = load_scale_test_data(descriptor, save_dir)
         print(f"{descriptor}: X_test {X_test.shape}, y_test {y_test.shape}")
+        validate_descriptor_dimensions(descriptor, y_test.shape[1])
         _, predictions = evaluate_on_held_out_set(
             str(Path(save_dir) / "best_model.pt"), X_test, y_test, save_dir=f"test_results/{descriptor}"
         )
