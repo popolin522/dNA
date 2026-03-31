@@ -172,6 +172,7 @@ def symmetry_based_data_augmentation(X, y, edge_length=3, patch_type=2, symmetry
 
 
 def load_split_scale_data(descriptor, rd_seed, save_dir, do_scaling=True):
+    Path(save_dir).mkdir(parents=True, exist_ok=True)
     X = pd.read_csv(DATASETS_DIR / f"dataset_x_{descriptor}_train.csv").to_numpy()
     y = pd.read_csv(DATASETS_DIR / f"dataset_y_{descriptor}_train.csv").to_numpy()
     X = X[:, :-1].astype(np.float32)

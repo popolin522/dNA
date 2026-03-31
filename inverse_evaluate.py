@@ -277,10 +277,18 @@ class InverseDesigner:
             improved_mask = loss_per_sample < best_losses
             if improved_mask.any():
                 best_losses[improved_mask] = loss_per_sample[improved_mask]
-                # Record best designs from the post-optimizer-step (already-updated) design_params.
-                # design_params is (batch, total_dims) where total_dims = n_logits + n_continuous.
-                # Constraints have already been applied in this iteration's optimizer.step() call.
-                best_designs[improved_mask] = design_params[improved_mask].detach().clone()
+                # Clone design_params and apply constraints BEFORE recording as best.
+                # This fixes iteration-0 bug: on the first iteration, optimizer.step()
+                # has not yet been called, so design_params is pre-step and unclamped.
+                best_raw = design_params[improved_mask].detach().clone()
+                if self.use_gumbel_softmax:
+                    n_logits = self.n_discrete_dims * self.n_categories_per_dim
+                    best_raw[:, n_logits:] = best_raw[:, n_logits:].clamp_(
+                        self.continuous_bounds[0], self.continuous_bounds[1]
+                    )
+                else:
+                    best_raw = torch.clamp(best_raw, bounds[0], bounds[1])
+                best_designs[improved_mask] = best_raw
             avg_loss = loss_per_sample.mean().item()
 
             if verbose:
