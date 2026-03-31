@@ -26,7 +26,11 @@ def evaluate_model(model, X, y, device="cuda"):
     if len(y.shape) == 1:
         y = y.reshape(-1, 1)
     loader = DataLoader(DesignDataset(X, y), batch_size=128, shuffle=False)
-    device = torch.device(device if torch.cuda.is_available() else "cpu")
+    # Respect the caller's device choice; only fall back to CPU if the requested
+    # device is unavailable (e.g., user requests CUDA but it is not installed).
+    if device == "cuda" and not torch.cuda.is_available():
+        device = "cpu"
+    device = torch.device(device)
     model = model.to(device)
     all_preds, all_targets = [], []
     with torch.no_grad():
