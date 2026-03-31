@@ -68,7 +68,7 @@ These are codified in `DESCRIPTOR_DIMS` in `forward_predict.py` and validated at
 These constraints are enforced by the code and should not be changed without careful consideration:
 
 - **Inverse design**: 12 discrete dims (binary) + 1 continuous dim (edge length, [0.1, 1.0]). The continuous dim is always the last dimension of the design vector.
-- **Training**: `rd_seed=10` for `train_test_split` — must match across `train.py` and `hyperparameter_sweeping.py`.
+- **Training**: `rd_seed=10` for `train_test_split` — must match across `train.py` and `hyperparameter_sweeping.py`. **Note:** Checkpoints trained before commit `b740d0e` (which changed seed from 42→10) use a different train/val split and are incompatible with `scaler_y.pkl` files from the current code.
 - **Augmentation**: 4-fold square rotation symmetry; the last feature column (protrusion indicator) is excluded from rotation.
 - **Scaling**: Only targets (`y`) are MinMax-scaled; inputs (`X`) are not scaled.
 - **Early stopping**: Counter increments when `val_loss > best_loss + min_delta` (standard patience-based early stopping).
