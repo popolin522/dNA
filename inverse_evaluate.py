@@ -277,7 +277,10 @@ class InverseDesigner:
             improved_mask = loss_per_sample < best_losses
             if improved_mask.any():
                 best_losses[improved_mask] = loss_per_sample[improved_mask]
-                best_designs[improved_mask] = design_params_copy[improved_mask].detach().clone()
+                # Record best designs from the post-optimizer-step (already-updated) design_params.
+                # design_params is (batch, total_dims) where total_dims = n_logits + n_continuous.
+                # Constraints have already been applied in this iteration's optimizer.step() call.
+                best_designs[improved_mask] = design_params[improved_mask].detach().clone()
             avg_loss = loss_per_sample.mean().item()
 
             if verbose:
@@ -336,20 +339,17 @@ class InverseDesigner:
                 break
 
             with torch.no_grad():
-                design_params = design_params - self.optimizer.learning_rate * gradients.detach()
                 if self.use_gumbel_softmax:
-                    continuous_part = design_params[
-                        :, self.n_discrete_dims * self.n_categories_per_dim :
-                    ].clone()
-                    continuous_part = self.add_constraints(continuous_part, self.continuous_bounds, constraints)
-                    design_params = torch.cat(
-                        [
-                            design_params[:, : self.n_discrete_dims * self.n_categories_per_dim],
-                            continuous_part,
-                        ],
-                        dim=1,
-                    )
+                    # For Gumbel-softmax: logits are updated by optimizer (via step()),
+                    # but continuous dims need explicit constraint clamping after the optimizer touch.
+                    n_logits = self.n_discrete_dims * self.n_categories_per_dim
+                    design_params = self.optimizer.step(design_params, gradients.detach())
+                    continuous_part = design_params[:, n_logits:].clone()
+                    continuous_part = torch.clamp(continuous_part, self.continuous_bounds[0], self.continuous_bounds[1])
+                    design_params = torch.cat([design_params[:, :n_logits], continuous_part], dim=1)
                 else:
+                    # For standard continuous optimization: optimizer handles the full update + constraints.
+                    design_params = self.optimizer.step(design_params, gradients.detach())
                     design_params = self.add_constraints(design_params, bounds, constraints)
 
             if verbose and (iteration + 1) % 50 == 0:
