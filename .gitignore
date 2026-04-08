@@ -1,3 +1,4 @@
 models/
 test_results/
 solutions/
+__pycache__/
