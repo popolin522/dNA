@@ -1,6 +1,6 @@
 # Inverse Design for Patchy Tiles
 
-Trains a forward model (MLP) that maps discrete patch configurations to structural descriptors, then uses neural-adjoint optimization with Gumbel–Softmax relaxation to search a mixed combinatorial/continuous design space.
+Trains a forward MLP model that maps discrete patch configurations to structural descriptors, then uses neural-adjoint optimization with Gumbel–Softmax relaxation to search a mixed combinatorial/continuous design space.
 
 ## Setup
 
@@ -93,12 +93,18 @@ dNA/
 
 **Inverse design optimization:** Uses Adam (lr=0.01, 500 iterations by default) with a boundary loss term that penalizes continuous values far from the training data distribution.
 
-## Common Issues
+## Citation
+If you use this work, please cite the associated publication:
 
-**`CUDA out of memory` during training** — Reduce `batch_size` in the config (e.g., from 256 to 128) or use CPU.
-
-**Inverse design produces constant continuous values** — Ensure the model checkpoint exists at the expected path. Run `python train.py` for the target descriptor first.
-
-**Plots show misaligned ticks** — The BO descriptor is hardcoded as 7 groups × 20 features. If your data differs, update `DESCRIPTOR_DIMS` in `forward_predict.py` or call `validate_descriptor_dimensions()`.
-
-**Hyperparameter sweep skips all jobs** — Delete `models/<descriptor>/neurons_N_layers_L/training_history.json` for the configurations you want to retrain; the sweep skips any directory that already has a history file.
+```bibtex
+@article{Lin2026DeepInverseDesign,
+  author  = {Lin, Po-An and Ren, Simiao and Piland, Jonathan and
+             Collins, Leslie M. and Zauscher, Stefan and
+             Ke, Yonggang and Arya, Gaurav},
+  title   = {Deep inverse design of patchy particles for mesoscale assembly of superlattices},
+  journal = {npj Computational Materials},
+  year    = {2026},
+  doi     = {10.1038/s41524-026-02424-z},
+  url     = {https://doi.org/10.1038/s41524-026-02424-z}
+}
+```
